@@ -1,6 +1,7 @@
 const std = @import("std");
 const dbp = @import("DBPage.zig");
 const helper = @import("Helper.zig");
+const cp1251 = @import("enc/cp1251.zig");
 const cp1252 = @import("enc/cp1252.zig");
 const dbil = @import("DBImageLoader.zig");
 const dbis = @import("DBImageSet.zig");
@@ -167,7 +168,7 @@ pub const Band = struct {
                         self.minor = try std.fmt.parseInt(i32, second, 10);
                     }
                     if (default_group and std.mem.eql(u8, first, "Caption")) {
-                        const caption_utf8 = try cp1252.cp1252ToUtf8Alloc(std.heap.c_allocator, second);
+                        const caption_utf8 = try if (self.dbsp05()) cp1251.cp1251ToUtf8Alloc(std.heap.c_allocator, second) else cp1252.cp1252ToUtf8Alloc(std.heap.c_allocator, second);
                         defer std.heap.c_allocator.free(caption_utf8);
 
                         self.caption = try std.mem.replaceOwned(u8, std.heap.c_allocator, caption_utf8, ": ", ":\n");
@@ -321,13 +322,17 @@ pub const Band = struct {
             const line_trim = std.mem.trimStart(u8, line, " ");
             const linelevel: u8 = @intCast(line.len - line_trim.len);
             try tree_list.append(std.heap.c_allocator, e.Entry{
-                .name = try cp1252.cp1252ToUtf8Alloc(std.heap.c_allocator, line_trim),
+                .name = try if (self.dbsp05()) cp1251.cp1251ToUtf8Alloc(std.heap.c_allocator, line_trim) else cp1252.cp1252ToUtf8Alloc(std.heap.c_allocator, line_trim),
                 .level = linelevel,
                 .link_number = linenumber,
             });
         }
 
         return try tree_list.toOwnedSlice(allocator);
+    }
+
+    pub fn dbsp05(self: *Band) bool {
+        return self.major == 1003;
     }
 };
 

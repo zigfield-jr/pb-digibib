@@ -277,7 +277,7 @@ fn DrawLibraryHeader() void {
 }
 
 fn libraryDraw(_: ?*anyopaque, item_num: c_int, item_rect: iv.irect, _: c_int, is_touched: c_int) callconv(.c) void {
-    var band = volumes[@intCast(item_num)];
+    var item_volume = volumes[@intCast(item_num)];
 
     // draw item
 
@@ -288,8 +288,8 @@ fn libraryDraw(_: ?*anyopaque, item_num: c_int, item_rect: iv.irect, _: c_int, i
 
     // draw caption
 
-    _ = band.loadDigibibTable() catch undefined;
-    const caption_cstring = std.heap.c_allocator.dupeSentinel(u8, if (band.caption) |caption| caption else band.name, 0) catch undefined;
+    _ = item_volume.loadDigibibTable() catch undefined;
+    const caption_cstring = std.heap.c_allocator.dupeSentinel(u8, if (item_volume.caption) |caption| caption else item_volume.name, 0) catch undefined;
     defer std.heap.c_allocator.free(caption_cstring);
 
     const font = iv.OpenFont("DejaVuSans", writer.font_size(1.0), 1);
@@ -301,12 +301,12 @@ fn libraryDraw(_: ?*anyopaque, item_num: c_int, item_rect: iv.irect, _: c_int, i
     // draw cover
 
     _ = iv.DrawRect(item_rect.x + border, item_rect.y + @divTrunc(border, 2), cover_width, cover_height, iv.BLACK);
-    const cover_filename = band.loadCoverImage(std.heap.c_allocator) catch {
+    const cover_filename = item_volume.loadCoverImage(std.heap.c_allocator) catch {
         return;
     };
     defer std.heap.c_allocator.free(cover_filename);
 
-    const cover_path = std.fs.path.join(std.heap.c_allocator, &[_][]const u8{ band.path, band.name, band.data, cover_filename }) catch {
+    const cover_path = std.fs.path.join(std.heap.c_allocator, &[_][]const u8{ item_volume.path, item_volume.name, item_volume.data, cover_filename }) catch {
         return;
     };
     defer std.heap.c_allocator.free(cover_path);
@@ -329,6 +329,13 @@ fn librarySelectedItemChanged(_: ?*anyopaque, _: c_int) callconv(.c) void {}
 
 fn libraryItemClicked(_: ?*anyopaque, item_num: c_int, _: c_int, _: c_int) callconv(.c) void {
     current_volume = volumes[@intCast(item_num)];
+
+    // load ini (major remains null)
+
+    current_volume.loadDigibibTable() catch {
+        _ = iv.Message(1, "", "error loading ini", 500);
+        return;
+    };
 
     // load volume
 
